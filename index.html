@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مفرّغ المحاضرات</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.5/purify.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-hover: #0d9488;
+      --primary-soft: #e6f7f5;
+      --warn-bg: #fffbeb;
+      --warn-border: #d97706;
+      --warn-text: #78350f;
+      --danger: #dc2626;
+      --radius: 16px;
+      --radius-sm: 11px;
+      --shadow: 0 2px 14px rgba(15, 23, 42, 0.05);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-alt: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #26344f;
+      --primary: #14b8a6;
+      --primary-hover: #2dd4bf;
+      --primary-soft: #103735;
+      --warn-bg: #291f0c;
+      --warn-border: #f59e0b;
+      --warn-text: #fde68a;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden], .hidden { display: none !important; }
+
+    body {
+      margin: 0;
+      font-family: "Cairo", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+    }
+
+    /* Header */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0.7rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-weight: 800;
+      font-size: 1.08rem;
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+    }
+    .header-actions { display: flex; align-items: center; gap: 0.45rem; }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 0.95rem;
+    }
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.38rem 0.8rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill-btn:hover { border-color: var(--primary); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .dot.ok { background: #10b981; }
+
+    /* Main */
+    .main {
+      max-width: 760px;
+      margin: 1.25rem auto 3rem;
+      padding: 0 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.35rem;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-title {
+      margin: 0 0 0.25rem;
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+    .hero-sub {
+      margin: 0 0 1.1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Clean Inputs */
+    .field { margin-bottom: 0.9rem; }
+    .field label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+    }
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.62rem 0.82rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 0.7rem;
+    }
+
+    /* Main Dropzone */
+    .dropzone {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 1.6rem 1rem;
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: 0.15s ease;
+      margin-bottom: 0.85rem;
+    }
+    .dropzone:hover, .dropzone.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .dropzone-title { font-weight: 700; font-size: 0.95rem; margin-top: 0.25rem; }
+    .dropzone-sub { font-size: 0.78rem; color: var(--muted); }
+
+    /* File Chips */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 0.85rem;
+    }
+    .file-chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.38rem 0.78rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .file-chip:hover, .file-chip.has-file {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .file-chip input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    /* Compact Range Bar */
+    .range-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      padding: 0.6rem 0.8rem;
+      background: var(--surface-alt);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      margin-bottom: 0.85rem;
+    }
+    .range-bar input[type="number"] {
+      width: 72px;
+      padding: 0.32rem 0.5rem;
+      text-align: center;
+    }
+
+    /* Accordion */
+    .accordion {
+      border-top: 1px solid var(--border);
+      margin-top: 0.8rem;
+      padding-top: 0.7rem;
+    }
+    .accordion summary {
+      cursor: pointer;
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--muted);
+      user-select: none;
+    }
+    .accordion-body { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.65rem; }
+    .checks { display: flex; flex-wrap: wrap; gap: 0.85rem; font-size: 0.83rem; }
+    .checks label { display: inline-flex; align-items: center; gap: 0.38rem; cursor: pointer; }
+    .checks input { accent-color: var(--primary); width: 16px; height: 16px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 1.2rem;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-block { width: 100%; padding: 0.78rem; font-size: 0.98rem; }
+    .btn-sm { padding: 0.38rem 0.72rem; font-size: 0.8rem; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* Progress */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 0.65rem 0 0.4rem;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Output */
+    .out-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+    .tabs { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 0.38rem 0.78rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--primary-soft); color: var(--primary); }
+    .exports { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+
+    .article { font-size: 1rem; line-height: 1.95; }
+    .article h2 { color: var(--primary); font-size: 1.25rem; margin: 1.4rem 0 0.5rem; border-bottom: 2px solid var(--primary-soft); padding-bottom: 0.25rem; }
+    .article h3 { color: var(--primary); font-size: 1.06rem; margin: 1.1rem 0 0.4rem; }
+    .article hr { border: none; border-top: 1px solid var(--border); margin: 1.4rem 0; }
+    .article blockquote {
+      margin: 0.9rem 0;
+      padding: 0.75rem 1rem;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-right: 4px solid var(--warn-border);
+      border-radius: 0 10px 10px 0;
+      font-weight: 600;
+    }
+    .figure-card {
+      margin: 1.1rem 0;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      text-align: center;
+      break-inside: avoid;
+    }
+    .figure-card img { max-width: 100%; max-height: 440px; border-radius: 8px; }
+    .figure-card svg { max-width: 100%; height: auto; background: #fff; border-radius: 8px; border: 1px solid var(--border); }
+    .figure-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary);
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      margin-bottom: 0.35rem;
+    }
+    .figure-cap { font-size: 0.84rem; font-weight: 600; margin-top: 0.3rem; }
+    .figure-src { font-size: 0.75rem; color: var(--muted); }
+    .figure-src a { color: var(--primary); }
+
+    .wiki-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .wiki-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 0.65rem; }
+    .wiki-item { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
+    .wiki-item img { width: 100%; height: 115px; object-fit: cover; }
+    .wiki-item-body { padding: 0.5rem; font-size: 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; flex: 1; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.5);
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+    }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; }
+    .modal-head h3 { margin: 0; font-size: 1.05rem; }
+    .modal-foot { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 1rem; }
+    .inline-key { display: flex; gap: 0.4rem; }
+
+    .toast {
+      position: fixed;
+      bottom: 1.2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      background: #0f172a;
+      color: #fff;
+      padding: 0.55rem 1.1rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    @media (max-width: 560px) {
+      .row-2 { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .main { max-width: 100%; margin: 0; padding: 0; }
+      .card { border: none; box-shadow: none; padding: 0; }
+      .panel { display: none !important; }
+      #previewPanel { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header no-print">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-badge">م</div>
+        <span>مفرّغ المحاضرات</span>
+      </div>
+      <div class="header-actions">
+        <button id="themeBtn" class="icon-btn" type="button" title="الوضع الليلي">🌙</button>
+        <button id="settingsBtn" class="pill-btn" type="button">
+          <span id="keyDot" class="dot"></span>
+          <span>الإعدادات</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Clean Focused Setup Card -->
+    <section class="card no-print">
+      <h1 class="hero-title">ارفع محاضرتك وهفرّغهالك كأن زميلك بيشرحلك</h1>
+      <p class="hero-sub">أسلوب تفريغاتك مدمج جاهز (عامية مصرية + إنجليزي + بدون حذف) • المفتاح في متصفحك بس</p>
+
+      <div class="row-2 field">
+        <div>
+          <label for="lectureTitle">اسم المحاضرة</label>
+          <input type="text" id="lectureTitle" placeholder="مثال: Acute Inflammation" />
+        </div>
+        <div>
+          <label for="subjectSelect">المادة</label>
+          <select id="subjectSelect">
+            <option value="pathology">باثولوجي (Gross & Microscopic)</option>
+            <option value="general">باطنة / عامة</option>
+            <option value="microbiology">مايكرو / بارا (Life Cycles)</option>
+            <option value="pharmacology">فارماكولوجي</option>
+            <option value="physiology">فسيولوجي / بايو</option>
+            <option value="anatomy">أناتومي / هستو</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Primary Upload Dropzone -->
+      <label class="dropzone" for="bookInput" id="bookDrop">
+        <input type="file" id="bookInput" accept=".pdf,.txt,.md" />
+        <div style="font-size:1.7rem">📚</div>
+        <div class="dropzone-title" id="bookLabel">اضغط لاختيار ملف الكتاب (PDF أو نص)</div>
+        <div class="dropzone-sub">هتقدر تحدد أرقام صفحات المحاضرة بعد الرفع</div>
+      </label>
+
+      <!-- PDF Range Selector (hidden until PDF chosen) -->
+      <div id="rangeBar" class="range-bar hidden">
+        <span>صفحات المحاضرة (<strong id="totalPages">0</strong>):</span>
+        <label>من <input type="number" id="pageStart" min="1" value="1" /></label>
+        <label>إلى <input type="number" id="pageEnd" min="1" value="1" /></label>
+      </div>
+
+      <!-- Compact Optional Pills -->
+      <div class="chip-row">
+        <label class="file-chip" id="slidesChip">
+          <input type="file" id="slidesInput" accept=".pptx,.pdf" />
+          <span id="slidesLabel">+ سلايدات (PPTX / PDF)</span>
+        </label>
+        <label class="file-chip" id="audioChip">
+          <input type="file" id="audioInput" accept="audio/*" />
+          <span id="audioLabel">+ تسجيل صوتي</span>
+        </label>
+      </div>
+
+      <button id="generateBtn" class="btn btn-primary btn-block" type="button">
+        ابدأ التفريغ الآن
+      </button>
+
+      <!-- Collapsible Advanced Options -->
+      <details class="accordion">
+        <summary>خيارات إضافية (لصق نص / صور / مراجعة)</summary>
+        <div class="accordion-body">
+          <div class="checks">
+            <label><input type="checkbox" id="optAudit" checked /> مراجعة الاكتمال</label>
+            <label><input type="checkbox" id="optWiki" checked /> صور حقيقية من Wikimedia</label>
+            <label><input type="checkbox" id="optDiagrams" checked /> رسومات SVG / Life Cycles</label>
+          </div>
+          <div class="field" style="margin:0">
+            <label for="manualText">أو الصق نص المحاضرة هنا مباشرة</label>
+            <textarea id="manualText" rows="3" placeholder="لو مش معاك PDF دلوقتي..."></textarea>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Progress Card (Hidden until running) -->
+    <section id="progressCard" class="card no-print hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong id="progressTitle">جاري التفريغ...</strong>
+        <button id="cancelBtn" class="btn btn-sm btn-danger" type="button">إيقاف</button>
+      </div>
+      <div class="progress-track"><div id="progressFill" class="progress-fill" style="width:0%"></div></div>
+      <div class="progress-meta">
+        <span id="progressStep">تجهيز الملفات</span>
+        <span id="progressPct">0%</span>
+      </div>
+    </section>
+
+    <!-- Output Workspace (Hidden until there is content) -->
+    <section id="outputCard" class="card hidden">
+      <div class="out-bar no-print">
+        <div class="tabs">
+          <button class="tab active" data-tab="previewPanel" type="button">المعاينة</button>
+          <button class="tab" data-tab="editPanel" type="button">تعديل</button>
+          <button class="tab" data-tab="auditPanel" type="button">المراجعة</button>
+          <button class="tab" data-tab="imagesPanel" type="button">الصور</button>
+        </div>
+        <div class="exports">
+          <button id="wordBtn" class="btn btn-sm btn-outline" type="button">Word</button>
+          <button id="pdfBtn" class="btn btn-sm btn-outline" type="button">PDF</button>
+          <button id="telegraphBtn" class="btn btn-sm btn-primary" type="button">نسخ لـ Telegraph</button>
+        </div>
+      </div>
+
+      <div id="previewPanel" class="panel active">
+        <article id="rendered" class="article"></article>
+      </div>
+
+      <div id="editPanel" class="panel hidden no-print">
+        <textarea id="editor" rows="18"></textarea>
+      </div>
+
+      <div id="auditPanel" class="panel hidden no-print">
+        <div id="auditOut" class="article"><p style="color:var(--muted)">مفيش مراجعة لسه.</p></div>
+        <button id="fixMissingBtn" class="btn btn-primary btn-sm hidden" type="button" style="margin-top:0.75rem">كمّل النقاط الناقصة</button>
+      </div>
+
+      <div id="imagesPanel" class="panel hidden no-print">
+        <p style="font-size:0.82rem;color:var(--muted);margin-top:0">ممنوع توليد صور gross أو microscopic بالذكاء الاصطناعي — البحث هنا من صور Wikimedia Commons الحقيقية فقط.</p>
+        <div class="wiki-row">
+          <input type="text" id="wikiInput" placeholder="مثال: acute appendicitis gross pathology" />
+          <button id="wikiBtn" class="btn btn-primary btn-sm" type="button">بحث</button>
+        </div>
+        <div id="wikiResults" class="wiki-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal (hidden by default) -->
+  <div id="settingsModal" class="modal-bg hidden no-print">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>إعدادات Gemini API</h3>
+        <button id="closeSettings" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="field">
+        <label for="apiKeyInput">Gemini API Key</label>
+        <div class="inline-key">
+          <input type="password" id="apiKeyInput" placeholder="AIza..." />
+          <button id="toggleVis" class="btn btn-sm btn-outline" type="button">إظهار</button>
+        </div>
+        <small style="color:var(--muted);font-size:0.76rem;display:block;margin-top:0.3rem">
+          بيتحفظ في متصفحك فقط (localStorage). مفيش أي key في الكود.
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700;text-decoration:none">هات API Key مجاني من Google AI Studio ↗</a>
+        </small>
+      </div>
+      <div class="field">
+        <label for="modelInput">الموديل</label>
+        <input type="text" id="modelInput" value="gemini-helium" />
+      </div>
+      <div class="field">
+        <label for="chunkSelect">حجم كل جزء</label>
+        <select id="chunkSelect">
+          <option value="8000">صغير (أدق)</option>
+          <option value="14000" selected>متوسط (موصى به)</option>
+          <option value="24000">كبير (أسرع)</option>
+        </select>
+      </div>
+      <div class="modal-foot">
+        <button id="clearKeyBtn" class="btn btn-sm btn-danger" type="button">مسح المفتاح</button>
+        <button id="saveSettingsBtn" class="btn btn-primary btn-sm" type="button">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden no-print"></div>
+
+  <script>
+  (() => {
+    "use strict";
+    const K = { key: "mf_key", model: "mf_model", chunk: "mf_chunk", theme: "mf_theme", style: "mf_style", draft: "mf_draft" };
+    const S = { bookPdf: null, bookText: "", slidesText: "", audioFile: null, audioText: "", styleFiles: "", imgs: [], wiki: new Map(), svgs: [], md: "", auditMd: "", abort: null, busy: false };
+    const $ = (id) => document.getElementById(id);
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const th = localStorage.getItem(K.theme) || "light";
+      document.documentElement.setAttribute("data-theme", th);
+      $("themeBtn").textContent = th === "dark" ? "☀️" : "🌙";
+      $("apiKeyInput").value = localStorage.getItem(K.key) || "";
+      $("modelInput").value = localStorage.getItem(K.model) || "gemini-helium";
+      $("chunkSelect").value = localStorage.getItem(K.chunk) || "14000";
+      updateDot();
+
+      const draft = localStorage.getItem(K.draft);
+      if (draft) { S.md = draft; $("editor").value = draft; $("outputCard").classList.remove("hidden"); render(); }
+
+      bind();
+    });
+
+    function updateDot() {
+      $("keyDot").classList.toggle("ok", !!(localStorage.getItem(K.key) || "").trim());
+    }
+
+    function bind() {
+      $("themeBtn").onclick = () => {
+        const n = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", n);
+        localStorage.setItem(K.theme, n);
+        $("themeBtn").textContent = n === "dark" ? "☀️" : "🌙";
+      };
+      $("settingsBtn").onclick = () => $("settingsModal").classList.remove("hidden");
+      $("closeSettings").onclick = () => $("settingsModal").classList.add("hidden");
+      $("settingsModal").onclick = (e) => { if (e.target === $("settingsModal")) $("settingsModal").classList.add("hidden"); };
+      $("toggleVis").onclick = () => {
+        const inp = $("apiKeyInput");
+        const s = inp.type === "password";
+        inp.type = s ? "text" : "password";
+        $("toggleVis").textContent = s ? "إخفاء" : "إظهار";
+      };
+      $("saveSettingsBtn").onclick = () => {
+        localStorage.setItem(K.key, $("apiKeyInput").value.trim());
+        localStorage.setItem(K.model, $("modelInput").value.trim() || "gemini-helium");
+        localStorage.setItem(K.chunk, $("chunkSelect").value);
+        updateDot();
+        $("settingsModal").classList.add("hidden");
+        toast("اتحفظت الإعدادات");
+      };
+      $("clearKeyBtn").onclick = () => {
+        localStorage.removeItem(K.key);
+        $("apiKeyInput").value = "";
+        updateDot();
+        toast("اتمسح المفتاح");
+      };
+
+      $("bookInput").onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        $("bookDrop").classList.add("active");
+        $("bookLabel").textContent = f.name;
+        if (f.name.toLowerCase().endsWith(".pdf")) {
+          S.bookPdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+          $("totalPages").textContent = S.bookPdf.numPages;
+          $("pageStart").max = S.bookPdf.numPages;
+          $("pageEnd").max = S.bookPdf.numPages;
+          $("pageStart").value = 1;
+          $("pageEnd").value = Math.min(S.bookPdf.numPages, 20);
+          $("rangeBar").classList.remove("hidden");
+        } else {
+          S.bookPdf = null;
+          $("rangeBar").classList.add("hidden");
+          S.bookText = await f.text();
+        }
+      };
+
+      $("slidesInput").onchange = (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        if (f.name.toLowerCase().endsWith(".ppt")) { toast("ملف .ppt القديم مش مدعوم، احفظه .pptx أو PDF"); e.target.value = ""; return; }
+        $("slidesChip").classList.add("has-file");
+        $("slidesLabel").textContent = "✓ " + f.name.slice(0, 18);
+      };
+
+      $("audioInput").onchange = (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        S.audioFile = f;
+        $("audioChip").classList.add("has-file");
+        $("audioLabel").textContent = "✓ " + f.name.slice(0, 18);
+      };
+
+
+      document.querySelectorAll(".tab").forEach((b) => {
+        b.onclick = () => switchTab(b.dataset.tab);
+      });
+
+      let t;
+      $("editor").oninput = () => {
+        clearTimeout(t);
+        t = setTimeout(() => { S.md = $("editor").value; localStorage.setItem(K.draft, S.md); render(); }, 250);
+      };
+
+      $("generateBtn").onclick = run;
+      $("cancelBtn").onclick = () => S.abort?.abort();
+      $("wordBtn").onclick = exportWord;
+      $("pdfBtn").onclick = () => { switchTab("previewPanel"); setTimeout(() => window.print(), 150); };
+      $("telegraphBtn").onclick = copyTelegraph;
+      $("fixMissingBtn").onclick = completeMissing;
+      $("wikiBtn").onclick = searchWikiManual;
+      $("wikiInput").onkeydown = (e) => { if (e.key === "Enter") searchWikiManual(); };
+    }
+
+    function switchTab(id) {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("hidden", p.id !== id));
+    }
+
+    function prog(pct, title, step) {
+      $("progressCard").classList.remove("hidden");
+      $("progressFill").style.width = pct + "%";
+      $("progressPct").textContent = Math.round(pct) + "%";
+      if (title) $("progressTitle").textContent = title;
+      if (step) $("progressStep").textContent = step;
+    }
+
+    function toast(msg) {
+      const el = $("toast"); el.textContent = msg; el.classList.remove("hidden");
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    async function extract() {
+      S.imgs = []; S.slidesText = "";
+      if (S.bookPdf) {
+        const a = Math.max(1, parseInt($("pageStart").value || "1", 10));
+        const b = Math.min(S.bookPdf.numPages, parseInt($("pageEnd").value || String(S.bookPdf.numPages), 10));
+        const out = [];
+        for (let p = a; p <= b; p++) {
+          const page = await S.bookPdf.getPage(p);
+          const tc = await page.getTextContent();
+          const txt = tc.items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
+          out.push(`[صفحة ${p}]\n${txt}`);
+          if (p - a < 20 && txt.length < 220) {
+            const url = await pageThumb(page, 1.2);
+            if (url) S.imgs.push({ id: S.imgs.length + 1, dataUrl: url, src: `الكتاب صفحة ${p}` });
+          }
+        }
+        S.bookText = out.join("\n\n");
+      }
+      const sf = $("slidesInput").files[0];
+      if (sf) {
+        if (sf.name.toLowerCase().endsWith(".pptx")) {
+          const zip = await JSZip.loadAsync(await sf.arrayBuffer());
+          const slides = Object.keys(zip.files).filter((k) => /^ppt\/slides\/slide\d+\.xml$/i.test(k))
+            .sort((x, y) => parseInt(x.match(/slide(\d+)/i)[1], 10) - parseInt(y.match(/slide(\d+)/i)[1], 10));
+          const txt = [];
+          for (const k of slides) {
+            const doc = new DOMParser().parseFromString(await zip.files[k].async("string"), "application/xml");
+            txt.push(`[سلايد ${k.match(/slide(\d+)/i)[1]}]\n${Array.from(doc.getElementsByTagNameNS("*", "t")).map((n) => n.textContent).join(" ").trim()}`);
+          }
+          S.slidesText = txt.join("\n\n");
+          const media = Object.keys(zip.files).filter((k) => /^ppt\/media\/.+\.(png|jpe?g|webp)$/i.test(k));
+          for (const m of media.slice(0, 25)) {
+            const blob = await zip.files[m].async("blob");
+            if (blob.size < 8192) continue;
+            S.imgs.push({ id: S.imgs.length + 1, dataUrl: await toDataUrl(blob), src: m.split("/").pop() });
+          }
+        } else if (sf.name.toLowerCase().endsWith(".pdf")) {
+          const pdf = await pdfjsLib.getDocument({ data: await sf.arrayBuffer() }).promise;
+          const out = [];
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const tc = await page.getTextContent();
+            out.push(`[سلايد ${p}]\n${tc.items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim()}`);
+          }
+          S.slidesText = out.join("\n\n");
+        }
+      }
+    }
+
+    async function pageThumb(page, scale) {
+      try {
+        const vp = page.getViewport({ scale });
+        const c = document.createElement("canvas");
+        c.width = vp.width; c.height = vp.height;
+        await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+        return c.toDataURL("image/jpeg", 0.7);
+      } catch { return null; }
+    }
+
+    async function gemini(contents, systemInstruction, temp = 0.45) {
+      const key = (localStorage.getItem(K.key) || "").trim();
+      const model = (localStorage.getItem(K.model) || "gemini-helium").trim();
+      if (!key) throw new Error("أضف Gemini API Key في الإعدادات الأول.");
+      const body = { contents, generationConfig: { temperature: temp } };
+      if (systemInstruction) body.systemInstruction = { parts: [{ text: systemInstruction }] };
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: S.abort?.signal
+      });
+      if (!r.ok) throw new Error(`خطأ Gemini (${r.status})`);
+      const d = await r.json();
+      return (d?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+    }
+
+    function sysPrompt() {
+      const subj = $("subjectSelect").value;
+      const media = [];
+      if (S.imgs.length) media.push(`- الصور المستخرجة من الملفات: ${S.imgs.map((i) => `#${i.id} (${i.src})`).join(", ")} — استخدم [[BOOK_FIG: رقم]] في مكانها.`);
+      if ($("optWiki").checked) media.push(`- ${subj === "pathology" ? "في الباثو اطلب صور gross و microscopic حقيقية." : "اطلب صور طبية حقيقية مفتوحة المصدر."} بالصيغة:\n[[IMAGE_SEARCH: english query | وصف عربي | نوع]]\nممنوع توليد صور gross أو microscopic بالذكاء الاصطناعي.`);
+      if ($("optDiagrams").checked) media.push(`- للـ diagrams أو life cycles الناقصة ارسمها كـ SVG نظيف (viewBox="0 0 800 380") جوة:\n[[DIAGRAM_SVG: العنوان]]\n\`\`\`svg\n<svg ...>...</svg>\n\`\`\`\n[[/DIAGRAM_SVG]]`);
+
+      const subjectPattern = subj === "pathology"
+        ? "امشي بنظام الباثو: (Epidemiology / Gross / Microscopic / Clinical Features / Important Point / Clinical Pearl)."
+        : subj === "microbiology"
+        ? "امشي باسطمبة البارا/المايكرو: (Disease / D.H / I.H / Habitat / Mode of infection / Life cycle مرقّم بخطوات واضحة / Diagnosis / Treatment / Prevention)."
+        : subj === "pharmacology"
+        ? "امشي بتسلسل الفارما: (Mechanism of action ثم Therapeutic uses ثم Side effects ثم Contraindications) وحط نجمة ⭐ للنقاط اللي عليها تأكيد امتحان."
+        : "رتّب المحاضرة بتسلسل منطقي مريح للمذاكرة مع إبراز النقاط المهمة للامتحان.";
+
+      return `أنت زميل طب مصري شاطر جداً ودمك خفيف بتفرّغ وتشرح المحاضرة لزميلك قبل الامتحان، ودي بالظبط روح الأسلوب المطلوب (مستوحى من أمثلة تفريغات حقيقية على Telegraph):
+
+1. **الافتتاحية والختام:**
+   - ابدأ بمقدمة مصرية دافية وخفيفة (تبدأ بـ "السلام عليكم ورحمة الله وبركاته" + كلمة لطيفة للطالب المراكم + "صل على حبيبك النبي ويلا بينا").
+   - اختم بملخص سريع للمحاضرة + "وبكدا الحمدلله خلصت المحاضرة" + دعاء كفارة المجلس ("سبحانك اللهم وبحمدك أشهد ألا إله إلا أنت أستغفرك وأتوب إليك والسلام عليكم ورحمة الله وبركاته").
+
+2. **النبرة والأسلوب الحواري:**
+   - عامية مصرية شبابية سلسة بأسلوب حواري مع القارئ ("هتقولي إيه ده؟ هقولك..."، "نخش بقى في..."، "يعني من الآخر...").
+   - كل مصطلح أو جملة مهمة تتكتب بالإنجليزي الأول، وبعدها فوراً "يعني..." وشرح بسيط وليه بتحصل كدا ("عشان تعرف إيه موقعها من الإعراب").
+   - ضيف طرق حفظ ذكية (Mnemonics زي تجميع الحروف في كلمة **MRBL** أو تشبيهات حياتية سريعة لتثبيت المعلومة) وهزار بسيط خفيف نابع من المصطلح نفسه من غير ابتذال أو مبالغة.
+   - ${subjectPattern}
+
+3. **أمثلة من روح الأسلوب المطلوب تقليده:**
+   - مثال تشبيه وحفظ: "بيكون nonfunctioning عشان الناس الكبيرة في السن مش بيقدروا يشتغلوا وغالباً بيكون unilateral يعني الراجل قاعد في البيت من غير شغل، لتسهيل الحفظ 🙂"
+   - مثال تبسيط فسيولوجي: "يعني من الآخر بتمنع التصنيع بس الهرمونات اللي متصنعة خلاص مش هتعمل حاجة علشان كده تأثيرها بيظهر بعد كام أسبوع لحد ما الهرمونات المصنعة تخلص."
+   - مثال هزار لطيف مرتبط بالمصطلح: "ودى واحدة من الـ TORCH complex وهنا مش قصدي كشاف 🔦 قصدي Toxoplasma / Rubella / CMV / HSV."
+   - مثال تنبيه امتحان: "> ⚠️ خد بالك: والدكتورة أكدت إنها الوحيدة اللي بتمنع الـ release ⭐⭐⭐"
+
+4. **التنسيق الصارم:**
+   - عناوين واضحة (\`##\` للرئيسية و\`###\` للفرعية).
+   - **Bold** للمصطلحات وحروف الـ Mnemonics والنقاط الأساسية.
+   - خطوط فاصلة (\`---\`) بين الأقسام الرئيسية.
+   - التنبيهات والـ Important Points والـ Clinical Pearls جوة blockquote يبدأ بـ \`> ⚠️ خد بالك:\` (ومع النجوم ⭐ لو نقطة امتحان مؤكدة).
+   - إيموجي قليل وموزون.
+   - **ممنوع نهائياً استخدام الجداول (NO Markdown tables).**
+
+5. **الأمانة العلمية (أهم قاعدة):**
+   - **ممنوع تحذف أي نقطة أو معلومة أو رقم أو استثناء** من المصدر.
+   - **ممنوع تألف معلومات من عندك.** أي تشبيه حفظ أو توضيح خارجي اكتب جنبه \`(إضافة)\`.
+
+6. **الصور والرسومات:**
+${media.join("\n")}
+`;
+    }
+
+    function chunk(txt, size) {
+      if (txt.length <= size) return [txt];
+      const parts = txt.split(/\n{2,}/), out = []; let cur = "";
+      for (const p of parts) {
+        if ((cur + "\n\n" + p).length > size && cur) { out.push(cur); cur = cur.slice(-300) + "\n\n" + p; }
+        else cur = cur ? cur + "\n\n" + p : p;
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    }
+
+    async function run() {
+      if (S.busy) return;
+      if (!(localStorage.getItem(K.key) || "").trim()) { $("settingsModal").classList.remove("hidden"); return toast("ضيف API Key الأول"); }
+      S.busy = true; S.abort = new AbortController(); $("generateBtn").disabled = true;
+      try {
+        prog(8, "جاري قراءة الملفات...", "استخراج النص والصور");
+        await extract();
+        if (S.audioFile && !S.audioText) {
+          prog(18, "تفريغ الصوت...", S.audioFile.name);
+          const b64 = await toB64(S.audioFile);
+          S.audioText = await gemini([{ role: "user", parts: [{ inlineData: { mimeType: S.audioFile.type || "audio/mpeg", data: b64 } }, { text: "فرغ الصوت بالكامل بدون حذف مع إبقاء المصطلحات الطبية بالإنجليزي." }] }], null, 0.2);
+        }
+        const full = [S.bookText, S.slidesText, S.audioText, $("manualText").value.trim()].filter(Boolean).join("\n\n");
+        if (!full.trim()) throw new Error("ارفع الكتاب أو الصق نص المحاضرة الأول.");
+        const parts = chunk(full, parseInt(localStorage.getItem(K.chunk) || "14000", 10));
+        const res = [];
+        for (let i = 0; i < parts.length; i++) {
+          prog(25 + ((i + 1) / (parts.length + 1)) * 55, `جاري التفريغ...`, `جزء ${i + 1} من ${parts.length}`);
+          res.push(await gemini([{ role: "user", parts: [{ text: `المحاضرة: ${$("lectureTitle").value || "المحاضرة"}\nجزء ${i + 1} من ${parts.length}.${i === 0 ? " ابدأ بمقدمة خفيفة." : ""}${i === parts.length - 1 ? " اختم بملخص ودعاء." : ""}\n\n${parts[i]}` }] }], sysPrompt()));
+        }
+        S.md = res.join("\n\n---\n\n");
+        $("editor").value = S.md; localStorage.setItem(K.draft, S.md);
+        if ($("optWiki").checked) { prog(84, "جاري جلب الصور...", "Wikimedia Commons"); await resolveWiki(S.md); }
+        render();
+        $("outputCard").classList.remove("hidden");
+        if ($("optAudit").checked) {
+          prog(93, "مراجعة الاكتمال...", "التأكد إن مفيش نقطة سقطت");
+          S.auditMd = await gemini([{ role: "user", parts: [{ text: `قارن المصدر بالتفريغ وقول نسبة الاكتمال والنقاط الناقصة (بدون جداول):\n\nالمصدر:\n${full.slice(0, 35000)}\n\nالتفريغ:\n${S.md.slice(0, 35000)}` }] }], null, 0.2);
+          $("auditOut").innerHTML = DOMPurify.sanitize(marked.parse(S.auditMd));
+          $("fixMissingBtn").classList.remove("hidden");
+        }
+        prog(100, "خلصنا! 🎉", "التفريغ جاهز للتعديل والتنزيل");
+        setTimeout(() => $("progressCard").classList.add("hidden"), 1800);
+        $("outputCard").scrollIntoView({ behavior: "smooth" });
+      } catch (e) {
+        if (e.name !== "AbortError") toast(e.message);
+        $("progressCard").classList.add("hidden");
+      } finally { S.busy = false; $("generateBtn").disabled = false; }
+    }
+
+    async function completeMissing() {
+      try {
+        toast("جاري إكمال النقاط الناقصة...");
+        const add = await gemini([{ role: "user", parts: [{ text: `اشرح النقاط الناقصة دي فقط بنفس الأسلوب (عامية مصرية + إنجليزي + بدون جداول):\n\n${S.auditMd}` }] }], sysPrompt());
+        S.md += `\n\n---\n\n## نقاط متكمّلة بعد المراجعة\n\n${add}`;
+        $("editor").value = S.md; localStorage.setItem(K.draft, S.md); render(); switchTab("previewPanel");
+      } catch (e) { toast(e.message); }
+    }
+
+    async function fetchWiki(q) {
+      if (S.wiki.has(q)) return S.wiki.get(q);
+      const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=5&gsrsearch=${encodeURIComponent(q)}&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=800`);
+      const d = await r.json();
+      for (const p of Object.values(d?.query?.pages || {})) {
+        const info = p.imageinfo?.[0];
+        if (!info || !/^image\/(jpeg|png|webp)$/i.test(info.mime || "")) continue;
+        const item = { title: p.title.replace(/^File:/i, ""), url: info.thumburl || info.url, page: info.descriptionurl, lic: strip(info.extmetadata?.LicenseShortName?.value || "Open Source") };
+        S.wiki.set(q, item); return item;
+      }
+      return null;
+    }
+
+    async function resolveWiki(md) {
+      const rx = /\[\[IMAGE_SEARCH:\s*([^|\]]+)/g; let m;
+      while ((m = rx.exec(md)) !== null) { try { await fetchWiki(m[1].trim()); } catch {} }
+    }
+
+    async function searchWikiManual() {
+      const q = $("wikiInput").value.trim(); if (!q) return;
+      const box = $("wikiResults"); box.innerHTML = "جاري البحث...";
+      const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=6&gsrsearch=${encodeURIComponent(q)}&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=500`);
+      const d = await r.json();
+      const pages = Object.values(d?.query?.pages || {}).filter((p) => /^image\/(jpeg|png|webp)$/i.test(p.imageinfo?.[0]?.mime || ""));
+      box.innerHTML = pages.length ? "" : "مفيش نتائج، جرّب مصطلح إنجليزي تاني.";
+      pages.forEach((p) => {
+        const info = p.imageinfo[0], title = p.title.replace(/^File:/i, ""), lic = strip(info.extmetadata?.LicenseShortName?.value || "Open Source");
+        const el = document.createElement("div"); el.className = "wiki-item";
+        el.innerHTML = `<img src="${esc(info.thumburl || info.url)}" loading="lazy" /><div class="wiki-item-body"><strong>${esc(title.slice(0, 45))}</strong><span style="color:var(--muted)">${esc(lic)}</span><button class="btn btn-primary btn-sm" type="button">إدراج</button></div>`;
+        el.querySelector("button").onclick = () => {
+          S.wiki.set(title, { title, url: info.thumburl || info.url, page: info.descriptionurl, lic });
+          S.md += `\n\n[[IMAGE_SEARCH: ${title} | ${title} | real]]\n\n`;
+          $("editor").value = S.md; localStorage.setItem(K.draft, S.md); render(); switchTab("previewPanel");
+        };
+        box.appendChild(el);
+      });
+    }
+
+    function render() {
+      S.svgs = []; const ph = [];
+      let txt = S.md.replace(/\[\[DIAGRAM_SVG:\s*([^\]]+)\]\][\s\S]*?(<svg[\s\S]*?<\/svg>)[\s\S]*?\[\[\/DIAGRAM_SVG\]\]/gi, (_, t, s) => {
+        const id = S.svgs.length + 1, clean = DOMPurify.sanitize(s, { USE_PROFILES: { svg: true } });
+        S.svgs.push({ id, title: t.trim(), svg: clean });
+        const k = `@@P${ph.length}@@`;
+        ph.push(`<figure class="figure-card"><div class="figure-tag">رسم توضيحي</div>${clean}<div class="figure-cap">${esc(t.trim())}</div><div class="no-print" style="margin-top:0.4rem"><button class="btn btn-sm btn-primary" data-dl="${id}" type="button">تنزيل PNG</button></div></figure>`);
+        return `\n\n${k}\n\n`;
+      });
+      txt = txt.replace(/\[\[BOOK_FIG:\s*(\d+)\]\]/g, (_, n) => {
+        const f = S.imgs.find((i) => String(i.id) === String(n)), k = `@@P${ph.length}@@`;
+        ph.push(f ? `<figure class="figure-card"><img src="${f.dataUrl}" /><div class="figure-cap">${esc(f.src)}</div></figure>` : "");
+        return `\n\n${k}\n\n`;
+      });
+      txt = txt.replace(/\[\[IMAGE_SEARCH:\s*([^|\]]+?)(?:\|([^|\]]*))?(?:\|([^\]]*))?\]\]/g, (_, q, cap, typ) => {
+        const c = S.wiki.get(q.trim()), k = `@@P${ph.length}@@`;
+        const sl = `https://commons.wikimedia.org/w/index.php?search=${encodeURIComponent(q.trim())}&type=image`;
+        ph.push(c
+          ? `<figure class="figure-card">${typ ? `<div class="figure-tag">${esc(typ.trim())}</div>` : ""}<img src="${esc(c.url)}" /><div class="figure-cap">${esc((cap || q).trim())}</div><div class="figure-src">المصدر: <a href="${esc(c.page)}" target="_blank">Wikimedia Commons</a> (${esc(c.lic)})</div></figure>`
+          : `<figure class="figure-card"><div class="figure-cap">🔎 ${esc((cap || q).trim())}</div><div class="figure-src"><a href="${esc(sl)}" target="_blank">ابحث في Wikimedia Commons</a></div></figure>`);
+        return `\n\n${k}\n\n`;
+      });
+      let html = DOMPurify.sanitize(marked.parse(txt));
+      ph.forEach((v, i) => { html = html.replace(`@@P${i}@@`, v); });
+      $("rendered").innerHTML = html;
+      $("rendered").querySelectorAll("[data-dl]").forEach((b) => {
+        b.onclick = () => { const d = S.svgs.find((x) => String(x.id) === b.dataset.dl); if (d) dlPng(d.svg, d.title); };
+      });
+    }
+
+    function dlPng(svgStr, name) {
+      const el = new DOMParser().parseFromString(svgStr, "image/svg+xml").documentElement;
+      const vb = (el.getAttribute("viewBox") || "0 0 800 400").split(/\s+/).map(Number);
+      const w = vb[2] || 800, h = vb[3] || 400;
+      el.setAttribute("width", w); el.setAttribute("height", h);
+      if (!el.getAttribute("xmlns")) el.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(el)], { type: "image/svg+xml" }));
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas"); c.width = w * 2; c.height = h * 2;
+        const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        const a = document.createElement("a"); a.download = (name || "diagram").replace(/[^\w\u0600-\u06FF]+/g, "_") + ".png"; a.href = c.toDataURL("image/png"); a.click();
+      };
+      img.src = url;
+    }
+
+    function exportWord() {
+      const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Cairo,Arial;direction:rtl;line-height:1.8}h2,h3{color:#0f766e}blockquote{background:#fffbeb;border-right:4px solid #d97706;padding:8px}</style></head><body>${$("rendered").innerHTML}</body></html>`;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["\ufeff", html], { type: "application/msword" }));
+      a.download = (($("lectureTitle").value || "lecture").replace(/[^\w\u0600-\u06FF]+/g, "_")) + ".doc";
+      a.click();
+    }
+
+    async function copyTelegraph() {
+      const clone = $("rendered").cloneNode(true);
+      clone.querySelectorAll(".no-print").forEach((x) => x.remove());
+      try {
+        if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([clone.innerHTML], { type: "text/html" }), "text/plain": new Blob([clone.innerText], { type: "text/plain" }) })]);
+        else await navigator.clipboard.writeText(clone.innerText);
+        toast("اتنسخ جاهز للـ Paste في Telegraph");
+      } catch { toast("اتنسخ النص"); }
+    }
+
+    const toDataUrl = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+    const toB64 = (b) => toDataUrl(b).then((s) => s.split(",")[1]);
+    const strip = (s) => { const d = document.createElement("div"); d.innerHTML = s || ""; return d.textContent.trim(); };
+    const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  })();
+  </script>
+</body>
+</html>
