@@ -242,6 +242,31 @@
       opacity: 0;
       cursor: pointer;
     }
+    .chip-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .chip-clear {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #fee2e2;
+      color: var(--danger);
+      font-size: 0.72rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      transition: 0.15s ease;
+    }
+    .chip-clear:hover {
+      background: #fecaca;
+      border-color: var(--danger);
+    }
 
     /* Compact Range Bar */
     .range-bar {
@@ -503,14 +528,20 @@
 
       <!-- Compact Optional Pills -->
       <div class="chip-row">
-        <label class="file-chip" id="slidesChip">
-          <input type="file" id="slidesInput" accept=".pptx,.pdf" />
-          <span id="slidesLabel">+ سلايدات (PPTX / PDF)</span>
-        </label>
-        <label class="file-chip" id="audioChip">
-          <input type="file" id="audioInput" accept="audio/*" />
-          <span id="audioLabel">+ تسجيل صوتي</span>
-        </label>
+        <div class="chip-wrap">
+          <label class="file-chip" id="slidesChip">
+            <input type="file" id="slidesInput" accept=".pptx,.pdf" />
+            <span id="slidesLabel">+ سلايدات (PPTX / PDF)</span>
+          </label>
+          <button id="clearSlidesBtn" class="chip-clear hidden" type="button" title="إزالة السلايدات" aria-label="إزالة السلايدات">✕</button>
+        </div>
+        <div class="chip-wrap">
+          <label class="file-chip" id="audioChip">
+            <input type="file" id="audioInput" accept="audio/*" />
+            <span id="audioLabel">+ تسجيل صوتي</span>
+          </label>
+          <button id="clearAudioBtn" class="chip-clear hidden" type="button" title="إزالة التسجيل الصوتي" aria-label="إزالة التسجيل الصوتي">✕</button>
+        </div>
       </div>
 
       <button id="generateBtn" class="btn btn-primary btn-block" type="button">
@@ -630,7 +661,7 @@
   (() => {
     "use strict";
     const K = { key: "mf_key", model: "mf_model", chunk: "mf_chunk", theme: "mf_theme", style: "mf_style", draft: "mf_draft" };
-    const S = { bookPdf: null, bookText: "", slidesText: "", audioFile: null, audioText: "", styleFiles: "", imgs: [], wiki: new Map(), svgs: [], md: "", auditMd: "", abort: null, busy: false };
+    const S = { bookPdf: null, bookText: "", slidesText: "", audioFile: null, audioText: "", styleFiles: "", imgs: [], wiki: new Map(), svgs: [], md: "", auditMd: "", abort: null, xhr: null, busy: false };
     const $ = (id) => document.getElementById(id);
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -706,15 +737,39 @@
       $("slidesInput").onchange = (e) => {
         const f = e.target.files[0]; if (!f) return;
         if (f.name.toLowerCase().endsWith(".ppt")) { toast("ملف .ppt القديم مش مدعوم، احفظه .pptx أو PDF"); e.target.value = ""; return; }
+        S.slidesText = "";
         $("slidesChip").classList.add("has-file");
         $("slidesLabel").textContent = "✓ " + f.name.slice(0, 18);
+        $("clearSlidesBtn").classList.remove("hidden");
+      };
+
+      $("clearSlidesBtn").onclick = () => {
+        S.slidesText = "";
+        $("slidesInput").value = "";
+        $("slidesChip").classList.remove("has-file");
+        $("slidesLabel").textContent = "+ سلايدات (PPTX / PDF)";
+        $("clearSlidesBtn").classList.add("hidden");
+        toast("اتشالت السلايدات");
       };
 
       $("audioInput").onchange = (e) => {
         const f = e.target.files[0]; if (!f) return;
         S.audioFile = f;
+        S.audioText = "";
+        const mb = (f.size / (1024 * 1024)).toFixed(1);
         $("audioChip").classList.add("has-file");
-        $("audioLabel").textContent = "✓ " + f.name.slice(0, 18);
+        $("audioLabel").textContent = `✓ ${f.name.slice(0, 16)} (${mb} MB)`;
+        $("clearAudioBtn").classList.remove("hidden");
+      };
+
+      $("clearAudioBtn").onclick = () => {
+        S.audioFile = null;
+        S.audioText = "";
+        $("audioInput").value = "";
+        $("audioChip").classList.remove("has-file");
+        $("audioLabel").textContent = "+ تسجيل صوتي";
+        $("clearAudioBtn").classList.add("hidden");
+        toast("اتشال التسجيل الصوتي");
       };
 
 
@@ -729,7 +784,7 @@
       };
 
       $("generateBtn").onclick = run;
-      $("cancelBtn").onclick = () => S.abort?.abort();
+      $("cancelBtn").onclick = () => { S.abort?.abort(); S.xhr?.abort(); };
       $("wordBtn").onclick = exportWord;
       $("pdfBtn").onclick = () => { switchTab("previewPanel"); setTimeout(() => window.print(), 150); };
       $("telegraphBtn").onclick = copyTelegraph;
@@ -815,18 +870,170 @@
       } catch { return null; }
     }
 
-    async function gemini(contents, systemInstruction, temp = 0.45) {
+    function combinedSignal(parentSignal, timeoutMs) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(new DOMException("انتهت المهلة، جرّب تاني أو قلّل حجم الملف.", "TimeoutError")), timeoutMs);
+      const onParent = () => ctrl.abort(parentSignal.reason);
+      if (parentSignal) {
+        if (parentSignal.aborted) ctrl.abort(parentSignal.reason);
+        else parentSignal.addEventListener("abort", onParent, { once: true });
+      }
+      return {
+        signal: ctrl.signal,
+        cleanup: () => {
+          clearTimeout(timer);
+          if (parentSignal) parentSignal.removeEventListener("abort", onParent);
+        }
+      };
+    }
+
+    async function parseApiError(r) {
+      try {
+        const err = await r.json();
+        const msg = err?.error?.message;
+        return msg ? `خطأ Gemini (${r.status}): ${msg}` : `خطأ Gemini (${r.status})`;
+      } catch {
+        return `خطأ Gemini (${r.status})`;
+      }
+    }
+
+    async function gemini(contents, systemInstruction, temp = 0.45, timeoutMs = 120000) {
       const key = (localStorage.getItem(K.key) || "").trim();
       const model = (localStorage.getItem(K.model) || "gemini-helium").trim();
       if (!key) throw new Error("أضف Gemini API Key في الإعدادات الأول.");
       const body = { contents, generationConfig: { temperature: temp } };
       if (systemInstruction) body.systemInstruction = { parts: [{ text: systemInstruction }] };
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: S.abort?.signal
+      const { signal, cleanup } = combinedSignal(S.abort?.signal, timeoutMs);
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal
+        });
+        if (!r.ok) throw new Error(await parseApiError(r));
+        const d = await r.json();
+        return (d?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+      } catch (e) {
+        if (e?.name === "TimeoutError") throw new Error(e.message);
+        throw e;
+      } finally {
+        cleanup();
+      }
+    }
+
+    function normalizeAudioMime(file) {
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      const map = {
+        mp3: "audio/mpeg", mpeg: "audio/mpeg", mpga: "audio/mpeg",
+        m4a: "audio/mp4", mp4: "audio/mp4",
+        aac: "audio/aac",
+        wav: "audio/wav",
+        ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg",
+        flac: "audio/flac",
+        webm: "audio/webm",
+        "3gp": "audio/3gpp", "3gpp": "audio/3gpp",
+        amr: "audio/amr"
+      };
+      if (map[ext]) return map[ext];
+      const t = (file.type || "").toLowerCase();
+      if (t === "audio/x-m4a" || t === "audio/m4a") return "audio/mp4";
+      if (t === "audio/x-wav") return "audio/wav";
+      if (t === "audio/mp3") return "audio/mpeg";
+      return t || "audio/mpeg";
+    }
+
+    function uploadFileResumable(uploadUrl, file, mimeType, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        S.xhr = xhr;
+        xhr.open("POST", uploadUrl, true);
+        xhr.setRequestHeader("Content-Length", String(file.size));
+        xhr.setRequestHeader("X-Goog-Upload-Offset", "0");
+        xhr.setRequestHeader("X-Goog-Upload-Command", "upload, finalize");
+        xhr.setRequestHeader("Content-Type", mimeType);
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && onProgress) onProgress(ev.loaded / ev.total);
+        };
+        xhr.onload = () => {
+          S.xhr = null;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try { resolve(JSON.parse(xhr.responseText)); }
+            catch { reject(new Error("رد غير متوقع أثناء رفع الصوت.")); }
+          } else {
+            let msg = `فشل رفع الصوت (${xhr.status})`;
+            try { const d = JSON.parse(xhr.responseText); if (d?.error?.message) msg += `: ${d.error.message}`; } catch {}
+            reject(new Error(msg));
+          }
+        };
+        xhr.onerror = () => { S.xhr = null; reject(new Error("فشل الاتصال أثناء رفع التسجيل الصوتي.")); };
+        xhr.onabort = () => { S.xhr = null; reject(new DOMException("Aborted", "AbortError")); };
+        xhr.send(file);
       });
-      if (!r.ok) throw new Error(`خطأ Gemini (${r.status})`);
-      const d = await r.json();
-      return (d?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+    }
+
+    async function transcribeAudio(file) {
+      const key = (localStorage.getItem(K.key) || "").trim();
+      const mimeType = normalizeAudioMime(file);
+      const promptText = "فرغ الصوت بالكامل بدون حذف مع إبقاء المصطلحات الطبية بالإنجليزي.";
+      const mb = (file.size / (1024 * 1024)).toFixed(1);
+
+      // Small files (<= 8 MB): fast inline base64 request
+      if (file.size <= 8 * 1024 * 1024) {
+        prog(18, "جاري تفريغ الصوت...", `${file.name} (${mb} MB)`);
+        const b64 = await toB64(file);
+        return await gemini([{ role: "user", parts: [{ inlineData: { mimeType, data: b64 } }, { text: promptText }] }], null, 0.2, 180000);
+      }
+
+      // Larger files (> 8 MB): Gemini Files API resumable upload (no base64 RAM freeze)
+      prog(12, "جاري تجهيز رفع التسجيل...", `${file.name} (${mb} MB)`);
+      const startRes = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${encodeURIComponent(key)}`, {
+        method: "POST",
+        headers: {
+          "X-Goog-Upload-Protocol": "resumable",
+          "X-Goog-Upload-Command": "start",
+          "X-Goog-Upload-Header-Content-Length": String(file.size),
+          "X-Goog-Upload-Header-Content-Type": mimeType,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ file: { display_name: file.name || "lecture_audio" } }),
+        signal: S.abort?.signal
+      });
+      if (!startRes.ok) throw new Error(await parseApiError(startRes));
+      const uploadUrl = startRes.headers.get("x-goog-upload-url");
+      if (!uploadUrl) throw new Error("تعذّر بدء رفع التسجيل الصوتي إلى Gemini.");
+
+      let uploadedName = null;
+      try {
+        const up = await uploadFileResumable(uploadUrl, file, mimeType, (ratio) => {
+          prog(12 + ratio * 10, "جاري رفع التسجيل الصوتي...", `${Math.round(ratio * 100)}% (${mb} MB)`);
+        });
+        const fileObj = up.file || up;
+        uploadedName = fileObj?.name;
+        const fileUri = fileObj?.uri;
+        if (!uploadedName || !fileUri) throw new Error("لم يتم استلام رابط الملف الصوتي من Gemini.");
+
+        // Poll until ACTIVE (max ~3 minutes)
+        let state = fileObj.state || "ACTIVE";
+        const deadline = Date.now() + 180000;
+        while (state === "PROCESSING") {
+          if (Date.now() > deadline) throw new Error("معالجة التسجيل الصوتي أخدت وقت طويل جداً، جرّب تقسّمه.");
+          prog(23, "جاري معالجة الصوت على السيرفر...", "انتظر لحظات...");
+          await new Promise((res, rej) => {
+            const tm = setTimeout(res, 2500);
+            S.abort?.signal?.addEventListener("abort", () => { clearTimeout(tm); rej(new DOMException("Aborted", "AbortError")); }, { once: true });
+          });
+          const checkRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${uploadedName}?key=${encodeURIComponent(key)}`, { signal: S.abort?.signal });
+          if (!checkRes.ok) throw new Error(await parseApiError(checkRes));
+          const info = await checkRes.json();
+          state = info.state || "ACTIVE";
+          if (state === "FAILED") throw new Error("فشل Gemini في معالجة هذا الملف الصوتي.");
+        }
+
+        prog(25, "جاري تفريغ الصوت...", `${file.name} (${mb} MB)`);
+        return await gemini([{ role: "user", parts: [{ fileData: { mimeType, fileUri } }, { text: promptText }] }], null, 0.2, 240000);
+      } finally {
+        if (uploadedName) {
+          fetch(`https://generativelanguage.googleapis.com/v1beta/${uploadedName}?key=${encodeURIComponent(key)}`, { method: "DELETE" }).catch(() => {});
+        }
+      }
     }
 
     function sysPrompt() {
@@ -898,9 +1105,7 @@ ${media.join("\n")}
         prog(8, "جاري قراءة الملفات...", "استخراج النص والصور");
         await extract();
         if (S.audioFile && !S.audioText) {
-          prog(18, "تفريغ الصوت...", S.audioFile.name);
-          const b64 = await toB64(S.audioFile);
-          S.audioText = await gemini([{ role: "user", parts: [{ inlineData: { mimeType: S.audioFile.type || "audio/mpeg", data: b64 } }, { text: "فرغ الصوت بالكامل بدون حذف مع إبقاء المصطلحات الطبية بالإنجليزي." }] }], null, 0.2);
+          S.audioText = await transcribeAudio(S.audioFile);
         }
         const full = [S.bookText, S.slidesText, S.audioText, $("manualText").value.trim()].filter(Boolean).join("\n\n");
         if (!full.trim()) throw new Error("ارفع الكتاب أو الصق نص المحاضرة الأول.");
